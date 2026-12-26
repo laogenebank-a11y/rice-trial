@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="lo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f4a">
+<title>Rice Trial</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao+Looped:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="glass">
+  <button id="home" class="neu">🌾 Rice Trial</button>
+  <span id="status"></span>
+  <button id="me" class="neu" popovertarget="pop" aria-label="Account"></button><div id="pop" popover class="card"></div><label class="switch">ລາວ <input type="checkbox" id="lang"><i></i> EN</label>
+</nav>
+<main id="app"></main>
+<dialog id="dlg" class="card"></dialog>
+<div id="done" hidden>✓</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="pages.js"></script>
+</body>
+</html>
