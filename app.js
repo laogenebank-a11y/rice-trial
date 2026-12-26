@@ -14,9 +14,9 @@ const api = body => fetch(API_URL, { method:'POST', body:JSON.stringify(body) })
 
 // [key, ຊື່, ປະເພດ, ຈຳເປັນ]
 const FORMS = {
- temperature: () => [0,10,20,30].map(m => ['temp_'+m+'min', m+' '+t('min'),'num',1]),
+ temperature: () => [0,10,20,30].map(m => ['temp_'+m+'min', `${t('time')} ${String(m).padStart(2,'0')} ${t('min')}`,'num',1]),
  redox: () => [['redox',t('redoxv'),'num',1],['soil_temp',t('soil_temp'),'num',1],['water_level_cm',t('water'),'num',1],['soil_condition',t('soil'),['ປຽກ','ແຊະ','ຊຸ່ມ','ແຫ້ງ','ແຂງ'],1]],
- height: () => [1,2,3,4,5].flatMap(i => [['h'+i+'_cm',`${t('plant')} ${i}: ${t('hcm')}`,'num',1],['tiller'+i,`${t('plant')} ${i}: ${t('tiller')}`,'num',1]]),
+ height: () => [1,2,3,4,5].flatMap(i => [['h'+i+'_cm',`${t('plant')} ${i} ${t('hcm')}`,'num',1],['tiller'+i,`${t('plant')} ${i} ${t('tiller')}`,'num',1]]),
  flowering: () => [['flowering_percent',t('percent'),'num',1]],
  general: () => [['report',t('report'),'text',1]]
 };
@@ -76,20 +76,26 @@ function form(type) {
       ${HAS_ROUND.includes(type) ? `<label class="f">${t('round')}<select id="round">${[1,2,3,4,5,6].map(n => `<option ${n == draft.round ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>
       ${draft.items.map((it, i) => `<div class="glass card">
         ${type === 'general' ? picker(it) : `<label class="f"><span class="req">${t('label')}</span><input data-i="${i}" data-k="label" list="labels" required value="${esc(it.label)}"></label>`}
-        ${FORMS[type]().map(f => field(f, it, i)).join('')}
+        <div class="two">${FORMS[type]().map(f => field(f, it, i)).join('')}</div>
+        ${type === 'temperature' ? `<label class="f">${t('average')}<output class="avg" data-avg="${i}">-</output></label>` : ''}
         ${type !== 'general' ? field(['problem', t('problem'), 'text', 0], it, i) : ''}
         ${draft.items.length > 1 ? `<button type="button" class="neu wide" data-del="${i}">${t('remove')}</button>` : ''}</div>`).join('')}
       <datalist id="labels">${labels.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
       ${type === 'temperature' && draft.items.length < 5 ? `<button type="button" class="neu wide" id="add">${t('add')}</button>` : ''}
       <button class="neu wide">${t('upload')}</button><p id="err"></p></form>`;
     const f = app.querySelector('form');
+    const avgs = () => f.querySelectorAll('[data-avg]').forEach(o => {
+      const v = [0,10,20,30].map(m => draft.items[o.dataset.avg]['temp_'+m+'min'] ?? '');
+      o.textContent = v.every(x => x !== '') ? (v.reduce((a,b) => a + Number(b), 0) / 4).toFixed(2) + ' °C' : '-';
+    });
+    avgs();
     f.oninput = e => {
       const el = e.target;
       if (el.id === 'all') f.querySelectorAll('.pl').forEach(c => c.checked = el.checked);
       if (el.id === 'all' || el.className === 'pl') draft.items[0].picked = [...f.querySelectorAll('.pl:checked')].map(c => c.value);
       else if (el.dataset.k) draft.items[el.dataset.i][el.dataset.k] = el.value;
       else draft[el.id] = el.value;
-      save();
+      save(); avgs();
     };
     f.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { draft.items.splice(b.dataset.del, 1); save(); draw(); });
     if ($('#add')) $('#add').onclick = () => { draft.items.push({}); save(); draw(); };

@@ -30,9 +30,18 @@ function more_(q, user) {
   }
   if (q.action === 'me' || q.action === 'avatar') {
     const users = table_('Users'), i = users.findIndex(u => u.name === user);
-    if (q.action === 'me') return { ok: true, avatar: users[i].profile_image_url };
-    if (!/^data:image\/jpeg;base64,/.test(q.src) || q.src.length > 45000) return { ok: false, error: 'image' };
-    db_().getSheetByName('Users').getRange(i + 2, 6).setValue(q.src);
+    if (q.action === 'me') {
+      let v = users[i].profile_image_url;
+      if (v && !v.startsWith('data:')) {
+        const b = DriveApp.getFileById(v).getBlob();
+        v = 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
+      }
+      return { ok: true, avatar: v };
+    }
+    if (!/^data:image\/jpeg;base64,/.test(q.src) || q.src.length > 3000000) return { ok: false, error: 'image' };
+    const folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_OVERVIEW'));
+    const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(q.src.split(',')[1]), 'image/jpeg', 'profile_' + user + '_' + Date.now() + '.jpg'));
+    db_().getSheetByName('Users').getRange(i + 2, 6).setValue(file.getId());
     return { ok: true };
   }
   return { ok: false, error: 'action' };

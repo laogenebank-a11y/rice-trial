@@ -1,8 +1,10 @@
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const X = {
  lo:{update:'ອັບເດດຂໍ້ມູນ',camera:'ກ້ອງຖ່າຍພາບ',layout:'ຮູບແບບແປງທົດລອງ',viewdata:'ເບິ່ງຂໍ້ມູນ',notes:'ການແຈ້ງເຕືອນ',settings:'ຕັ້ງຄ່າ',overview:'ຖ່າຍພາບລວມ',weekly:'ຖ່າຍປະຈຳອາທິດ',issue:'ຖ່າຍບັນຫາ',take:'ເປີດກ້ອງ',pick:'ເລືອກພາບຈາກເຄື່ອງ',note:'ໝາຍເຫດ',save:'ບັນທຶກ',close:'ປິດ',edit:'ແກ້ໄຂ',variety:'ແນວພັນເຂົ້າ',seed:'ວັນຕົກກ້າ',trans:'ວັນປັກດຳ',search:'ພິມປ້າຍກຳກັບ',scan:'ສະແກນ QR',zoom:'ຂະຫຍາຍ',contact:'ຕິດຕໍ່ຜູ້ພັດທະນາ',photo:'ຮູບໂປຟາຍ',full:'ບ່ອນເກັບເຕັມ ກະລຸນາເຊື່ອມເນັດເພື່ອອັບໂຫລດກ່ອນ',empty:'ຍັງບໍ່ມີຂໍ້ມູນ',image:'ຮູບພາບ'},
  en:{update:'Update data',camera:'Camera',layout:'Field layout',viewdata:'View data',notes:'Notifications',settings:'Settings',overview:'Overview photo',weekly:'Weekly photo',issue:'Problem photo',take:'Open camera',pick:'Choose from device',note:'Note',save:'Save',close:'Close',edit:'Edit',variety:'Rice variety',seed:'Seeding date',trans:'Transplant date',search:'Type a plot label',scan:'Scan QR',zoom:'Zoom',contact:'Contact developer',photo:'Profile photo',full:'Storage is full. Connect to upload first',empty:'No data yet',image:'Photo'}
 };
+Object.assign(X.lo, {time:'ເວລາ',average:'ຄ່າສະເລ່ຍ',problem:'ບັນທຶກບັນຫາ',flip:'ສະຫຼັບກ້ອງໜ້າ/ຫຼັງ',camErr:'ເປີດກ້ອງບໍ່ໄດ້ ກະລຸນາອະນຸຍາດກ້ອງ',noQr:'ບໍ່ພົບ QR ໃນຮູບ'});
+Object.assign(X.en, {time:'Time',average:'Average',problem:'Problem notes',flip:'Switch front/back camera',camErr:'Cannot open camera. Allow camera access',noQr:'No QR found in the image'});
 Object.assign(T.lo, X.lo); Object.assign(T.en, X.en);
 const dlg = $('#dlg');
 const nav = (ids, icons) => `<div class="menu">${ids.map((k, i) => `<button class="neu card" data-go="${k}">${icons?.[i] || ''} ${t(k)}</button>`).join('')}</div>`;
@@ -30,6 +32,10 @@ async function load(page, action, cache, draw) {
   if (view !== page || !user) return;
   if (!r.ok) return app.innerHTML = `<p>${t('net')}</p>`;
   draw(r); reveal();
+}
+// ເກັບສຳເນົາຂະໜາດນ້ອຍໄວ້ໃນມືຖື, ໄຟລ໌ຄົມຊັດຢູ່ໃນ Drive
+async function keepAvatar(src) {
+  try { set('avatar_' + user.name, await shrink(await (await fetch(src)).blob(), 480, .92)); } catch {}
 }
 function navUser() {
   const src = get('avatar_' + user?.name, '');
@@ -133,10 +139,16 @@ const PAGES = {
     $('#q').oninput = e => show(e.target.value);
     $('#all').onclick = () => { $('#q').value = ''; show(''); };
     $('#scan').onclick = () => {
-      modal('<div id="reader"></div>');
-      const s = new Html5QrcodeScanner('reader', {fps: 10, qrbox: 220});
-      dlg.addEventListener('close', () => s.clear().catch(() => {}), {once: true});
-      s.render(text => { const l = text.split('\n')[0]; dlg.close(); $('#q').value = l; show(l); });
+      modal(`<div id="reader"></div><button class="neu wide" id="flip">${t('flip')}</button><label class="f">${t('pick')}<input type="file" accept="image/*" id="qf"></label><p id="qe"></p>`);
+      const s = new Html5Qrcode('reader');
+      let face = 'environment';
+      const done = text => { if (!dlg.open) return; const l = text.split('\n')[0]; dlg.close(); $('#q').value = l; show(l); };
+      const start = () => s.start({facingMode: face}, {fps: 10, qrbox: 220}, done).catch(() => { $('#qe').textContent = t('camErr'); });
+      let job = start();
+      const stop = () => job.then(() => s.isScanning ? s.stop() : null).catch(() => {});
+      $('#flip').onclick = () => { job = stop().then(() => { face = face === 'user' ? 'environment' : 'user'; return start(); }); };
+      $('#qf').onchange = e => { const file = e.target.files[0]; if (file) job = stop().then(() => s.scanFile(file, false).then(done).catch(() => { $('#qe').textContent = t('noQr'); })); };
+      dlg.addEventListener('close', stop, {once: true});
     };
   }),
   notes: () => load('notes', 'notes', 'c_notes', r => {
@@ -153,7 +165,7 @@ const PAGES = {
     const saved = get('avatar_' + user.name, '');
     app.innerHTML = `<div class="glass card profile"><div class="photo"><div id="big">${saved.startsWith('data:image/') ? `<img src="${esc(saved)}" alt="">` : '👤'}</div>
      <label class="cam" aria-label="${t('photo')}">📷<input type="file" accept="image/*" id="file"></label></div><h2>${esc(user.name)}</h2>
-     <div id="crop" hidden><canvas width="200" height="200" class="pv"></canvas>
+     <div id="crop" hidden><canvas width="1024" height="1024" class="pv"></canvas>
      ${[['z', t('zoom'), 1, 3, 1], ['px', '↔', 0, 1, .5], ['py', '↕', 0, 1, .5]].map(([id, n, a, b, v]) => `<label class="f">${n}<input type="range" id="${id}" min="${a}" max="${b}" step="0.01" value="${v}"></label>`).join('')}
      <button class="neu wide" id="ok">${t('save')}</button></div></div>
      <a class="neu wide btn" target="_blank" rel="noopener" href="https://wa.me/Raymond_PHOMMA?s=t">WhatsApp: ${t('contact')}</a>
@@ -161,15 +173,15 @@ const PAGES = {
     const img = new Image(), c = app.querySelector('canvas');
     const paint = () => {
       const side = Math.min(img.width, img.height) / $('#z').value;
-      c.getContext('2d').drawImage(img, (img.width - side) * $('#px').value, (img.height - side) * $('#py').value, side, side, 0, 0, 200, 200);
+      c.getContext('2d').drawImage(img, (img.width - side) * $('#px').value, (img.height - side) * $('#py').value, side, side, 0, 0, 1024, 1024);
     };
     img.onload = () => { $('#crop').hidden = false; paint(); };
     $('#file').onchange = e => { if (e.target.files[0]) img.src = URL.createObjectURL(e.target.files[0]); };
     ['z','px','py'].forEach(id => $('#' + id).oninput = paint);
     $('#ok').onclick = async () => {
-      const src = c.toDataURL('image/jpeg', .8);
+      const src = c.toDataURL('image/jpeg', .92);
       if (!(await call('avatar', {src})).ok) return alert(t('net'));
-      set('avatar_' + user.name, src); navUser(); $('#crop').hidden = true; $('#big').innerHTML = `<img src="${src}" alt="">`;
+      await keepAvatar(src); navUser(); $('#crop').hidden = true; $('#big').innerHTML = `<img src="${src}" alt="">`;
     };
     $('#out').onclick = () => { user = null; set('user', null); go('menu'); };
   }
@@ -182,4 +194,4 @@ $('#back').onclick = () => go(parentOf(view));
 addEventListener('popstate', () => { if (view !== 'menu') go(parentOf(view)); });
 
 render(); guard();
-if (user) loadLabels().then(flush).then(() => call('me')).then(r => { if (r?.ok) { set('avatar_' + user.name, r.avatar); navUser(); } });
+if (user) loadLabels().then(flush).then(() => call('me')).then(async r => { if (r?.ok && r.avatar) { await keepAvatar(r.avatar); navUser(); } });
