@@ -26,9 +26,10 @@ function status() {
   const n = get('queue', []).length;
   $('#status').textContent = (navigator.onLine ? '🟢' : '🔴 Offline') + (n ? ` ${t('pending')}: ${n}` : '');
 }
-function go(v) { view = v; set('view', v); render(); scrollTo(0,0); }
+function go(v) { view = v; set('view', v); render(); guard(); scrollTo(0,0); }
 function render() {
   $('#lang').checked = lang === 'en'; document.documentElement.lang = lang; status(); navUser();
+  $('#back').hidden = !user || view === 'menu';
   if (!user) return login();
   if (FORMS[view]) return form(view);
   (PAGES[view] || PAGES.menu)();

@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.3.0';
 const X = {
  lo:{update:'ອັບເດດຂໍ້ມູນ',camera:'ກ້ອງຖ່າຍພາບ',layout:'ຮູບແບບແປງທົດລອງ',viewdata:'ເບິ່ງຂໍ້ມູນ',notes:'ການແຈ້ງເຕືອນ',settings:'ຕັ້ງຄ່າ',overview:'ຖ່າຍພາບລວມ',weekly:'ຖ່າຍປະຈຳອາທິດ',issue:'ຖ່າຍບັນຫາ',take:'ເປີດກ້ອງ',pick:'ເລືອກພາບຈາກເຄື່ອງ',note:'ໝາຍເຫດ',save:'ບັນທຶກ',close:'ປິດ',edit:'ແກ້ໄຂ',variety:'ແນວພັນເຂົ້າ',seed:'ວັນຕົກກ້າ',trans:'ວັນປັກດຳ',search:'ພິມປ້າຍກຳກັບ',scan:'ສະແກນ QR',zoom:'ຂະຫຍາຍ',contact:'ຕິດຕໍ່ຜູ້ພັດທະນາ',photo:'ຮູບໂປຟາຍ',full:'ບ່ອນເກັບເຕັມ ກະລຸນາເຊື່ອມເນັດເພື່ອອັບໂຫລດກ່ອນ',empty:'ຍັງບໍ່ມີຂໍ້ມູນ',image:'ຮູບພາບ'},
  en:{update:'Update data',camera:'Camera',layout:'Field layout',viewdata:'View data',notes:'Notifications',settings:'Settings',overview:'Overview photo',weekly:'Weekly photo',issue:'Problem photo',take:'Open camera',pick:'Choose from device',note:'Note',save:'Save',close:'Close',edit:'Edit',variety:'Rice variety',seed:'Seeding date',trans:'Transplant date',search:'Type a plot label',scan:'Scan QR',zoom:'Zoom',contact:'Contact developer',photo:'Profile photo',full:'Storage is full. Connect to upload first',empty:'No data yet',image:'Photo'}
@@ -150,11 +150,13 @@ const PAGES = {
     });
   }),
   settings: () => {
-    app.innerHTML = `<div class="glass card"><h2>${esc(user.name)}</h2><label class="f">${t('photo')}<input type="file" accept="image/*" id="file"></label>
+    const saved = get('avatar_' + user.name, '');
+    app.innerHTML = `<div class="glass card profile"><div class="photo"><div id="big">${saved.startsWith('data:image/') ? `<img src="${esc(saved)}" alt="">` : '👤'}</div>
+     <label class="cam" aria-label="${t('photo')}">📷<input type="file" accept="image/*" id="file"></label></div><h2>${esc(user.name)}</h2>
      <div id="crop" hidden><canvas width="200" height="200" class="pv"></canvas>
      ${[['z', t('zoom'), 1, 3, 1], ['px', '↔', 0, 1, .5], ['py', '↕', 0, 1, .5]].map(([id, n, a, b, v]) => `<label class="f">${n}<input type="range" id="${id}" min="${a}" max="${b}" step="0.01" value="${v}"></label>`).join('')}
      <button class="neu wide" id="ok">${t('save')}</button></div></div>
-     <a class="neu wide btn" target="_blank" rel="noopener" href="https://wa.me/Raymond_PHOMMA?s=t">WhatsApp: ${t('contact')}</a>
+     <a class="neu wide btn" target="_blank" rel="noopener" href="https://wa.me/soleil_du._.jour">WhatsApp: ${t('contact')}</a>
      <button class="neu wide" id="out">${t('logout')}</button><p>v${APP_VERSION}</p>`;
     const img = new Image(), c = app.querySelector('canvas');
     const paint = () => {
@@ -167,11 +169,17 @@ const PAGES = {
     $('#ok').onclick = async () => {
       const src = c.toDataURL('image/jpeg', .8);
       if (!(await call('avatar', {src})).ok) return alert(t('net'));
-      set('avatar_' + user.name, src); navUser(); $('#crop').hidden = true;
+      set('avatar_' + user.name, src); navUser(); $('#crop').hidden = true; $('#big').innerHTML = `<img src="${src}" alt="">`;
     };
     $('#out').onclick = () => { user = null; set('user', null); go('menu'); };
   }
 };
 
-render();
+// ໜ້າຍ່ອຍກັບໄປໜ້າແມ່, ໜ້າອື່ນກັບໄປເມນູຫຼັກ
+const parentOf = v => FORMS[v] ? 'update' : ['overview','weekly','issue'].includes(v) ? 'camera' : 'menu';
+function guard() { if (view !== 'menu' && !history.state) history.pushState(1, ''); }
+$('#back').onclick = () => go(parentOf(view));
+addEventListener('popstate', () => { if (view !== 'menu') go(parentOf(view)); });
+
+render(); guard();
 if (user) loadLabels().then(flush).then(() => call('me')).then(r => { if (r?.ok) { set('avatar_' + user.name, r.avatar); navUser(); } });
