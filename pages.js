@@ -1,10 +1,11 @@
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const X = {
  lo:{update:'ອັບເດດຂໍ້ມູນ',camera:'ກ້ອງຖ່າຍພາບ',layout:'ຮູບແບບແປງທົດລອງ',viewdata:'ເບິ່ງຂໍ້ມູນ',notes:'ການແຈ້ງເຕືອນ',settings:'ຕັ້ງຄ່າ',overview:'ຖ່າຍພາບລວມ',weekly:'ຖ່າຍປະຈຳອາທິດ',issue:'ຖ່າຍບັນຫາ',take:'ເປີດກ້ອງ',pick:'ເລືອກພາບຈາກເຄື່ອງ',note:'ໝາຍເຫດ',save:'ບັນທຶກ',close:'ປິດ',edit:'ແກ້ໄຂ',variety:'ແນວພັນເຂົ້າ',seed:'ວັນຕົກກ້າ',trans:'ວັນປັກດຳ',search:'ພິມປ້າຍກຳກັບ',scan:'ສະແກນ QR',zoom:'ຂະຫຍາຍ',contact:'ຕິດຕໍ່ຜູ້ພັດທະນາ',photo:'ຮູບໂປຟາຍ',full:'ບ່ອນເກັບເຕັມ ກະລຸນາເຊື່ອມເນັດເພື່ອອັບໂຫລດກ່ອນ',empty:'ຍັງບໍ່ມີຂໍ້ມູນ',image:'ຮູບພາບ'},
  en:{update:'Update data',camera:'Camera',layout:'Field layout',viewdata:'View data',notes:'Notifications',settings:'Settings',overview:'Overview photo',weekly:'Weekly photo',issue:'Problem photo',take:'Open camera',pick:'Choose from device',note:'Note',save:'Save',close:'Close',edit:'Edit',variety:'Rice variety',seed:'Seeding date',trans:'Transplant date',search:'Type a plot label',scan:'Scan QR',zoom:'Zoom',contact:'Contact developer',photo:'Profile photo',full:'Storage is full. Connect to upload first',empty:'No data yet',image:'Photo'}
 };
 Object.assign(X.lo, {time:'ເວລາ',average:'ຄ່າສະເລ່ຍ',problem:'ບັນທຶກບັນຫາ',flip:'ສະຫຼັບກ້ອງໜ້າ/ຫຼັງ',camErr:'ເປີດກ້ອງບໍ່ໄດ້ ກະລຸນາອະນຸຍາດກ້ອງ',noQr:'ບໍ່ພົບ QR ໃນຮູບ'});
 Object.assign(X.en, {time:'Time',average:'Average',problem:'Problem notes',flip:'Switch front/back camera',camErr:'Cannot open camera. Allow camera access',noQr:'No QR found in the image'});
+X.lo.saveImg = 'ບັນທຶກເປັນຮູບ (5×3 cm)'; X.en.saveImg = 'Save as image (5×3 cm)';
 Object.assign(T.lo, X.lo); Object.assign(T.en, X.en);
 const dlg = $('#dlg');
 const nav = (ids, icons) => `<div class="menu">${ids.map((k, i) => `<button class="neu card" data-go="${k}">${icons?.[i] || ''} ${t(k)}</button>`).join('')}</div>`;
@@ -88,16 +89,63 @@ function photoForm(type) {
   show(); reveal();
 }
 
+// ປ້າຍ 5 x 3 cm ທີ່ 600 dpi
+async function drawTag(c, qr, p) {
+  await document.fonts.load("700 80px 'Noto Sans Lao Looped'", 'ກ').catch(() => {});
+  const g = c.getContext('2d');
+  g.fillStyle = '#4472c4'; g.fillRect(0, 0, 1181, 709);
+  g.strokeStyle = '#1f3057'; g.lineWidth = 16; g.strokeRect(8, 8, 1165, 693);
+  const n = qr.getModuleCount(), size = 637, cell = Math.floor(size / (n + 6)), off = 36 + Math.floor((size - cell * n) / 2);
+  g.fillStyle = '#fff'; g.fillRect(36, 36, size, size);
+  g.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect(off + x * cell, off + y * cell, cell, cell);
+  const words = [...new Intl.Segmenter('lo', {granularity: 'word'}).segment(p.variety || '-')].map(s => s.segment);
+  const font = s => g.font = `700 ${s}px 'Noto Sans Lao Looped', sans-serif`;
+  let s = 84, lines;
+  do {
+    font(s);
+    lines = [p.label, ''];
+    for (const w of words) {
+      if (lines.at(-1) && g.measureText(lines.at(-1) + w).width > 450) lines.push('');
+      lines[lines.length - 1] += w;
+    }
+    s -= 4;
+  } while (s > 30 && (lines.length > 4 || lines.some(l => g.measureText(l).width > 450)));
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const h = (s + 4) * 1.7;
+  lines.forEach((l, i) => g.fillText(l.trim(), 917, 354 + (i - (lines.length - 1) / 2) * h));
+}
+// ໃສ່ຄ່າ DPI ໃນ PNG ເພື່ອໃຫ້ພິມອອກໄດ້ຂະໜາດຈິງ
+function withDpi(png, dpi) {
+  const ppm = Math.round(dpi / 0.0254), chunk = new Uint8Array(21), v = new DataView(chunk.buffer);
+  v.setUint32(0, 9); chunk.set([112, 72, 89, 115], 4); v.setUint32(8, ppm); v.setUint32(12, ppm); chunk[16] = 1;
+  let crc = -1;
+  for (const b of chunk.subarray(4, 17)) { crc ^= b; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); }
+  v.setUint32(17, (crc ^ -1) >>> 0);
+  return new Blob([png.slice(0, 33), chunk, png.slice(33)], {type: 'image/png'});
+}
+function saveTag(c, label) {
+  c.toBlob(async blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(withDpi(new Uint8Array(await blob.arrayBuffer()), 600));
+    a.download = `QR_${label}_5x3cm.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+}
+
 function plot(p) {
   const text = [p.label, `${t('variety')}: ${p.variety}`, `${t('seed')}: ${p.seeding_date}`, `${t('trans')}: ${p.transplant_date}`].join('\n');
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   const qr = qrcode(0, 'M'); qr.addData(text, 'Byte'); qr.make();
-  modal(`<h3>${esc(p.label)}</h3><p class="pre">${esc(text)}</p><img class="pv" alt="QR" src="${qr.createDataURL(6, 24)}">
+  modal(`<h3>${esc(p.label)}</h3><p class="pre">${esc(text)}</p><canvas id="tag" class="pv" width="1181" height="709"></canvas><button class="neu wide" id="dl">${t('saveImg')}</button>
    <details><summary>${t('edit')}</summary><form id="ed">
    <label class="f">${t('variety')}<input name="variety" value="${esc(p.variety)}"></label>
    <label class="f">${t('seed')}<input type="date" name="seeding_date" value="${esc(p.seeding_date)}"></label>
    <label class="f">${t('trans')}<input type="date" name="transplant_date" value="${esc(p.transplant_date)}"></label>
    <button class="neu wide">${t('save')}</button></form></details>`);
+  drawTag($('#tag'), qr, p);
+  $('#dl').onclick = () => saveTag($('#tag'), p.label);
   $('#ed').onsubmit = async e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target));
