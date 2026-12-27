@@ -58,3 +58,10 @@ table{margin:auto}
 .two>.f{min-width:0}
 .two>.f:has(textarea),.two>.f:only-child{grid-column:1/-1}
 .avg{display:block;padding:12px;border-radius:12px;background:#fff;font-weight:700;font-size:1.2rem}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pager .neu{width:64px;font-size:1.3rem}
+.pager .neu:disabled{opacity:.35}
+.from-r{animation:fromR .25s}
+.from-l{animation:fromL .25s}
+@keyframes fromR{from{translate:40px 0;opacity:0}}
+@keyframes fromL{from{translate:-40px 0;opacity:0}}

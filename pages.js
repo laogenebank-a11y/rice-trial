@@ -1,4 +1,4 @@
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const X = {
  lo:{update:'ອັບເດດຂໍ້ມູນ',camera:'ກ້ອງຖ່າຍພາບ',layout:'ຮູບແບບແປງທົດລອງ',viewdata:'ເບິ່ງຂໍ້ມູນ',notes:'ການແຈ້ງເຕືອນ',settings:'ຕັ້ງຄ່າ',overview:'ຖ່າຍພາບລວມ',weekly:'ຖ່າຍປະຈຳອາທິດ',issue:'ຖ່າຍບັນຫາ',take:'ເປີດກ້ອງ',pick:'ເລືອກພາບຈາກເຄື່ອງ',note:'ໝາຍເຫດ',save:'ບັນທຶກ',close:'ປິດ',edit:'ແກ້ໄຂ',variety:'ແນວພັນເຂົ້າ',seed:'ວັນຕົກກ້າ',trans:'ວັນປັກດຳ',search:'ພິມປ້າຍກຳກັບ',scan:'ສະແກນ QR',zoom:'ຂະຫຍາຍ',contact:'ຕິດຕໍ່ຜູ້ພັດທະນາ',photo:'ຮູບໂປຟາຍ',full:'ບ່ອນເກັບເຕັມ ກະລຸນາເຊື່ອມເນັດເພື່ອອັບໂຫລດກ່ອນ',empty:'ຍັງບໍ່ມີຂໍ້ມູນ',image:'ຮູບພາບ'},
  en:{update:'Update data',camera:'Camera',layout:'Field layout',viewdata:'View data',notes:'Notifications',settings:'Settings',overview:'Overview photo',weekly:'Weekly photo',issue:'Problem photo',take:'Open camera',pick:'Choose from device',note:'Note',save:'Save',close:'Close',edit:'Edit',variety:'Rice variety',seed:'Seeding date',trans:'Transplant date',search:'Type a plot label',scan:'Scan QR',zoom:'Zoom',contact:'Contact developer',photo:'Profile photo',full:'Storage is full. Connect to upload first',empty:'No data yet',image:'Photo'}
@@ -10,7 +10,7 @@ Object.assign(T.lo, X.lo); Object.assign(T.en, X.en);
 const dlg = $('#dlg');
 const nav = (ids, icons) => `<div class="menu">${ids.map((k, i) => `<button class="neu card" data-go="${k}">${icons?.[i] || ''} ${t(k)}</button>`).join('')}</div>`;
 const bind = () => app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-const modal = html => { dlg.innerHTML = html + `<button class="neu wide" id="x">${t('close')}</button>`; if (!dlg.open) dlg.showModal(); $('#x').onclick = () => dlg.close(); };
+const modal = html => { dlg.ontouchstart = dlg.ontouchend = null; dlg.innerHTML = html + `<button class="neu wide" id="x">${t('close')}</button>`; if (!dlg.open) dlg.showModal(); $('#x').onclick = () => dlg.close(); };
 const table = (head, rows) => rows.length ? `<div class="scroll"><table><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>` : `<p>${t('empty')}</p>`;
 const avg = a => { const n = a.filter(v => v !== '').map(Number); return n.length ? (n.reduce((x, y) => x + y, 0) / n.length).toFixed(2) : '-'; };
 
@@ -93,7 +93,7 @@ function photoForm(type) {
 async function drawTag(c, qr, p) {
   await document.fonts.load("700 80px 'Noto Sans Lao Looped'", 'ກ').catch(() => {});
   const g = c.getContext('2d');
-  g.fillStyle = '#4472c4'; g.fillRect(0, 0, 1181, 709);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 1181, 709);
   g.strokeStyle = '#1f3057'; g.lineWidth = 16; g.strokeRect(8, 8, 1165, 693);
   const n = qr.getModuleCount(), size = 637, cell = Math.floor(size / (n + 6)), off = 36 + Math.floor((size - cell * n) / 2);
   g.fillStyle = '#fff'; g.fillRect(36, 36, size, size);
@@ -134,17 +134,33 @@ function saveTag(c, label) {
   });
 }
 
-function plot(p) {
+// ແປງວັນທີແບບ 12/27/2026 ເປັນ 2026-12-27
+const iso = v => String(v || '').replace(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, (_, m, d, y) => `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`);
+let plotList = [];
+
+function plot(p, dir) {
+  p.seeding_date = iso(p.seeding_date); p.transplant_date = iso(p.transplant_date);
+  const at = plotList.indexOf(p);
+  const move = step => { const next = plotList[at + step]; if (next) plot(next, step > 0 ? 'from-r' : 'from-l'); };
   const text = [p.label, `${t('variety')}: ${p.variety}`, `${t('seed')}: ${p.seeding_date}`, `${t('trans')}: ${p.transplant_date}`].join('\n');
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   const qr = qrcode(0, 'M'); qr.addData(text, 'Byte'); qr.make();
-  modal(`<h3>${esc(p.label)}</h3><p class="pre">${esc(text)}</p><canvas id="tag" class="pv" width="1181" height="709"></canvas><button class="neu wide" id="dl">${t('saveImg')}</button>
+  modal(`<h3>${esc(p.label)}</h3><p class="pre">${esc(text)}</p><canvas id="tag" class="pv ${dir || ''}" width="1181" height="709"></canvas><div class="pager"><button class="neu" id="prev" aria-label="Previous">‹</button><span>${at + 1} / ${plotList.length}</span><button class="neu" id="next" aria-label="Next">›</button></div><button class="neu wide" id="dl">${t('saveImg')}</button>
    <details><summary>${t('edit')}</summary><form id="ed">
    <label class="f">${t('variety')}<input name="variety" value="${esc(p.variety)}"></label>
    <label class="f">${t('seed')}<input type="date" name="seeding_date" value="${esc(p.seeding_date)}"></label>
    <label class="f">${t('trans')}<input type="date" name="transplant_date" value="${esc(p.transplant_date)}"></label>
    <button class="neu wide">${t('save')}</button></form></details>`);
   drawTag($('#tag'), qr, p);
+  $('#prev').disabled = at <= 0; $('#next').disabled = at >= plotList.length - 1;
+  $('#prev').onclick = () => move(-1); $('#next').onclick = () => move(1);
+  let start = null;
+  dlg.ontouchstart = e => { start = e.target.closest('input') ? null : e.touches[0]; };
+  dlg.ontouchend = e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX, dy = e.changedTouches[0].clientY - start.clientY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1);
+  };
   $('#dl').onclick = () => saveTag($('#tag'), p.label);
   $('#ed').onsubmit = async e => {
     e.preventDefault();
@@ -174,7 +190,7 @@ const PAGES = {
   issue: () => photoForm('problem'),
   layout: () => load('layout', 'plots', 'c_plots', r => {
     app.innerHTML = [1,2,3].map(rep => `<section class="glass card"><h2>Rap ${rep}</h2><div class="grid">${r.plots.map((p, i) => p.rep == rep ? `<button class="neu" data-p="${i}">${esc(p.label)}</button>` : '').join('')}</div></section>`).join('');
-    app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => plot(r.plots[b.dataset.p]));
+    app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { plotList = r.plots; plot(r.plots[b.dataset.p]); });
   }),
   viewdata: () => load('viewdata', 'view', 'c_view', r => {
     app.innerHTML = `<div class="glass card"><input id="q" placeholder="${t('search')}"><button class="neu wide" id="all">All</button><button class="neu wide" id="scan">${t('scan')}</button></div><div id="res" class="glass card"></div>`;
